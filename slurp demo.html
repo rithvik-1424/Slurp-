@@ -1,0 +1,1486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Slurp 🍜</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root {
+  --primary: #FF4500;
+  --primary-light: #FF6B35;
+  --secondary: #FFB347;
+  --green: #2ECC71;
+  --blue: #3498DB;
+  --bg: #0F0C08;
+  --surface: #1A1510;
+  --elevated: #231D15;
+  --border: rgba(255,255,255,0.08);
+  --border-med: rgba(255,255,255,0.14);
+  --text: #F5EFE4;
+  --text-sec: #B8A48C;
+  --text-muted: #6B5E4A;
+  --radius: 12px;
+  --radius-full: 999px;
+}
+[data-theme="light"] {
+  --bg: #FAFAF8;
+  --surface: #FFFFFF;
+  --elevated: #F5F3EF;
+  --border: rgba(0,0,0,0.08);
+  --border-med: rgba(0,0,0,0.14);
+  --text: #1A1208;
+  --text-sec: #6B5E4A;
+  --text-muted: #A89880;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; transition: background 0.3s, color 0.3s; }
+h1,h2,h3 { font-family: 'Syne', sans-serif; }
+
+/* ── Mobile shell ── */
+.shell { max-width: 430px; margin: 0 auto; min-height: 100vh; position: relative; overflow: hidden; background: var(--bg); }
+
+/* ── Screens ── */
+.screen { display: none; flex-direction: column; min-height: 100vh; padding-bottom: 80px; }
+.screen.active { display: flex; }
+
+/* ── Auth ── */
+#screen-auth { padding-bottom: 0; }
+.auth-hero { background: var(--primary); padding: 60px 24px 48px; text-align: center; }
+.auth-hero .logo { font-family: 'Syne', sans-serif; font-size: 48px; font-weight: 800; color: #fff; letter-spacing: -2px; }
+.auth-hero .tagline { color: rgba(255,255,255,0.75); margin-top: 6px; font-size: 15px; }
+.auth-emoji { font-size: 52px; display: block; margin-bottom: 8px; }
+.auth-form { padding: 28px 24px; }
+.auth-title { font-family: 'Syne', sans-serif; font-size: 24px; font-weight: 800; margin-bottom: 6px; }
+.auth-sub { color: var(--text-muted); font-size: 14px; margin-bottom: 24px; }
+.inp { width: 100%; background: var(--elevated); border: 1px solid var(--border-med); border-radius: var(--radius); padding: 13px 14px; color: var(--text); font-size: 15px; font-family: 'DM Sans', sans-serif; outline: none; margin-bottom: 12px; transition: border-color 0.2s; }
+.inp:focus { border-color: var(--primary); }
+.btn { width: 100%; background: var(--primary); color: #fff; border: none; border-radius: var(--radius-full); padding: 14px; font-size: 16px; font-weight: 700; font-family: 'Syne', sans-serif; cursor: pointer; transition: opacity 0.2s; }
+.btn:hover { opacity: 0.9; }
+.btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.btn-sec { background: var(--elevated); color: var(--text); border: 1px solid var(--border-med); margin-top: 10px; }
+.auth-toggle { text-align: center; margin-top: 16px; font-size: 14px; color: var(--text-muted); }
+.auth-toggle span { color: var(--primary); font-weight: 600; cursor: pointer; }
+.error-msg { background: rgba(255,69,0,0.12); border: 1px solid rgba(255,69,0,0.3); border-radius: var(--radius); padding: 10px 14px; color: var(--primary); font-size: 13px; margin-bottom: 14px; }
+
+/* ── Tab bar ── */
+.tab-bar { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; background: var(--surface); border-top: 1px solid var(--border); display: flex; height: 72px; z-index: 100; }
+.tab-btn { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: none; background: none; cursor: pointer; color: var(--text-muted); font-size: 10px; font-family: 'DM Sans', sans-serif; transition: color 0.2s; }
+.tab-btn.active { color: var(--primary); }
+.tab-btn svg { width: 22px; height: 22px; }
+.tab-post { background: var(--primary); border-radius: 50%; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; margin-top: -8px; box-shadow: 0 4px 16px rgba(255,69,0,0.4); }
+
+/* ── Top bar ── */
+.top-bar { padding: 56px 20px 16px; display: flex; align-items: center; justify-content: space-between; background: var(--bg); position: sticky; top: 0; z-index: 50; }
+.top-bar h1 { font-size: 26px; font-weight: 800; letter-spacing: -1px; color: var(--primary); }
+.top-bar-actions { display: flex; gap: 14px; align-items: center; }
+.icon-btn { background: none; border: none; cursor: pointer; color: var(--text); padding: 4px; position: relative; }
+.notif-badge { position: absolute; top: -2px; right: -2px; background: var(--primary); border-radius: 8px; min-width: 16px; height: 16px; font-size: 9px; font-weight: 800; color: #fff; display: flex; align-items: center; justify-content: center; padding: 0 3px; }
+.avatar-sm { width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--primary); cursor: pointer; background: var(--elevated); object-fit: cover; }
+
+/* ── Cards ── */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-bottom: 12px; }
+.card-hover { cursor: pointer; transition: transform 0.2s; }
+.card-hover:hover { transform: translateY(-2px); }
+
+/* ── Restaurant card ── */
+.rest-card { cursor: pointer; }
+.rest-cover { width: 100%; height: 180px; object-fit: cover; background: var(--elevated); display: block; }
+.rest-info { padding: 14px; }
+.rest-name { font-family: 'Syne', sans-serif; font-size: 16px; font-weight: 700; margin-bottom: 6px; }
+.rest-meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.badge { background: var(--elevated); color: var(--text-sec); padding: 3px 10px; border-radius: var(--radius-full); font-size: 12px; font-weight: 500; border: 1px solid var(--border); }
+.stars { color: var(--secondary); font-size: 13px; }
+.price { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--text-muted); }
+
+/* ── Post card ── */
+.post-header { display: flex; align-items: center; gap: 10px; padding: 12px 14px; }
+.post-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; background: var(--elevated); cursor: pointer; }
+.post-user { font-weight: 700; font-size: 14px; cursor: pointer; }
+.post-location { font-size: 12px; color: var(--primary); cursor: pointer; }
+.post-time { font-size: 11px; color: var(--text-muted); margin-left: auto; }
+.post-img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: var(--elevated); }
+.post-actions { padding: 10px 14px 6px; display: flex; gap: 14px; align-items: center; }
+.like-btn { background: none; border: none; cursor: pointer; display: flex; align-items: center; gap: 5px; color: var(--text-muted); font-size: 14px; font-family: 'DM Sans', sans-serif; transition: color 0.2s; }
+.like-btn.liked { color: var(--primary); }
+.post-caption { padding: 4px 14px 14px; font-size: 14px; line-height: 1.5; }
+.post-caption strong { font-weight: 700; }
+.mention { color: var(--primary); font-weight: 600; }
+
+/* ── Feed tabs ── */
+.feed-tabs { display: flex; gap: 0; margin: 0 20px 16px; background: var(--elevated); border-radius: var(--radius-full); padding: 3px; }
+.feed-tab { flex: 1; padding: 8px; border-radius: var(--radius-full); border: none; background: none; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--text-muted); font-family: 'DM Sans', sans-serif; transition: all 0.2s; }
+.feed-tab.active { background: var(--surface); color: var(--text); font-weight: 700; }
+
+/* ── Suggested ── */
+.suggested-scroll { display: flex; gap: 12px; overflow-x: auto; padding: 0 20px 16px; scrollbar-width: none; }
+.suggested-scroll::-webkit-scrollbar { display: none; }
+.suggest-card { min-width: 150px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; cursor: pointer; flex-shrink: 0; }
+.suggest-cover { width: 100%; height: 90px; object-fit: cover; background: var(--elevated); }
+.suggest-info { padding: 8px; }
+.suggest-name { font-size: 13px; font-weight: 700; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.suggest-cuisine { font-size: 11px; color: var(--text-muted); }
+
+/* ── Search ── */
+.search-bar { position: relative; margin: 0 20px 14px; }
+.search-bar input { padding-left: 40px; }
+.search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
+.filter-btn { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; color: var(--text-muted); }
+
+/* ── Cuisine filters ── */
+.cuisine-scroll { display: flex; gap: 8px; overflow-x: auto; padding: 0 20px 14px; scrollbar-width: none; }
+.cuisine-scroll::-webkit-scrollbar { display: none; }
+.cuisine-chip { padding: 7px 14px; border-radius: var(--radius-full); border: 1px solid var(--border); background: var(--surface); color: var(--text-sec); font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; transition: all 0.2s; flex-shrink: 0; }
+.cuisine-chip.active { background: rgba(255,69,0,0.1); border-color: var(--primary); color: var(--primary); }
+
+/* ── Sort chips ── */
+.sort-scroll { display: flex; gap: 8px; padding: 0 20px 14px; overflow-x: auto; scrollbar-width: none; }
+.sort-scroll::-webkit-scrollbar { display: none; }
+.sort-chip { padding: 6px 12px; border-radius: var(--radius-full); background: var(--elevated); color: var(--text-sec); font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: all 0.2s; flex-shrink: 0; border: none; }
+.sort-chip.active { background: var(--primary); color: #fff; }
+
+/* ── People list ── */
+.person-row { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--border); cursor: pointer; transition: background 0.2s; }
+.person-row:hover { background: var(--elevated); }
+.person-avatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: var(--elevated); flex-shrink: 0; }
+.person-name { font-weight: 700; font-size: 15px; }
+.person-bio { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+.person-arrow { margin-left: auto; color: var(--text-muted); }
+
+/* ── Leaderboard ── */
+.lb-header { padding: 56px 20px 20px; }
+.lb-title { font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 800; margin-bottom: 4px; }
+.lb-sub { color: var(--text-muted); font-size: 14px; }
+.lb-my-rank { background: var(--primary); border-radius: var(--radius); padding: 16px; margin: 0 20px 20px; display: flex; align-items: center; gap: 12px; }
+.lb-scope { display: flex; margin: 0 20px 14px; background: var(--elevated); border-radius: var(--radius-full); padding: 3px; }
+.lb-scope-btn { flex: 1; padding: 8px; border-radius: var(--radius-full); border: none; background: none; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--text-muted); font-family: 'DM Sans', sans-serif; transition: all 0.2s; }
+.lb-scope-btn.active { background: var(--surface); color: var(--text); font-weight: 700; }
+.lb-filters { display: flex; gap: 8px; padding: 0 20px 14px; overflow-x: auto; scrollbar-width: none; }
+.lb-filters::-webkit-scrollbar { display: none; }
+.lb-filter { padding: 7px 14px; border-radius: var(--radius-full); background: var(--elevated); color: var(--text-sec); font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; border: none; transition: all 0.2s; flex-shrink: 0; }
+.lb-filter.active { background: var(--primary); color: #fff; }
+.lb-row { display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--border); cursor: pointer; }
+.lb-rank { width: 36px; text-align: center; font-size: 20px; }
+.lb-rank-num { font-family: 'DM Mono', monospace; font-weight: 700; font-size: 16px; color: var(--text-muted); }
+.lb-avatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: var(--elevated); }
+.lb-name { font-weight: 700; font-size: 15px; }
+.lb-sub-text { font-size: 12px; color: var(--text-muted); }
+.lb-stat { margin-left: auto; text-align: right; }
+.lb-stat-val { font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 800; color: var(--primary); }
+.lb-stat-label { font-size: 11px; color: var(--text-muted); }
+.lb-me { background: rgba(255,69,0,0.06); border-left: 3px solid var(--primary); }
+
+/* ── Profile ── */
+.profile-header { padding: 56px 20px 20px; }
+.profile-top { display: flex; gap: 16px; align-items: flex-start; margin-bottom: 16px; }
+.profile-avatar-wrap { position: relative; }
+.profile-avatar { width: 80px; height: 80px; border-radius: 50%; border: 3px solid var(--primary); object-fit: cover; background: var(--elevated); }
+.profile-username { font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 800; margin-bottom: 2px; }
+.profile-bio { font-size: 14px; color: var(--text-sec); line-height: 1.5; margin-bottom: 12px; }
+.profile-stats { display: flex; gap: 0; background: var(--elevated); border-radius: var(--radius); padding: 14px; margin-bottom: 14px; }
+.stat-item { flex: 1; text-align: center; cursor: pointer; }
+.stat-val { font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 800; }
+.stat-label { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+.profile-tabs { display: flex; border-bottom: 1px solid var(--border); margin: 0 20px; }
+.profile-tab { flex: 1; padding: 12px 0; border: none; background: none; cursor: pointer; color: var(--text-muted); border-bottom: 2px solid transparent; margin-bottom: -1px; transition: all 0.2s; }
+.profile-tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+.profile-tab svg { width: 20px; height: 20px; }
+.profile-content { padding: 16px 20px; }
+.posts-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 2px; }
+.posts-grid img { width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--elevated); cursor: pointer; }
+.review-item { background: var(--elevated); border-radius: var(--radius); padding: 14px; margin-bottom: 10px; cursor: pointer; }
+.review-rest { font-weight: 700; margin-bottom: 4px; }
+.review-text { font-size: 13px; color: var(--text-sec); line-height: 1.5; margin-top: 6px; }
+.follow-btn { flex: 1; padding: 10px; border-radius: var(--radius-full); border: none; cursor: pointer; font-weight: 700; font-size: 14px; font-family: 'Syne', sans-serif; transition: all 0.2s; }
+.follow-btn.following { background: var(--elevated); color: var(--text); border: 1px solid var(--border-med); }
+.follow-btn.not-following { background: var(--primary); color: #fff; }
+.settings-btn { width: 36px; height: 36px; border-radius: 50%; background: var(--elevated); border: 1px solid var(--border-med); display: flex; align-items: center; justify-content: center; cursor: pointer; margin-left: 8px; }
+
+/* ── Restaurant detail ── */
+.rest-hero { width: 100%; height: 280px; object-fit: cover; display: block; background: var(--elevated); }
+.rest-overlay { padding: 20px; background: linear-gradient(to top, rgba(0,0,0,0.8), transparent); margin-top: -80px; position: relative; }
+.rest-detail-name { font-family: 'Syne', sans-serif; font-size: 24px; font-weight: 800; color: #fff; margin-bottom: 6px; }
+.rest-detail-meta { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.rest-actions { display: flex; gap: 8px; padding: 16px 20px; flex-wrap: wrap; }
+.rest-action-btn { display: flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: var(--radius-full); border: 1px solid var(--border-med); background: var(--elevated); color: var(--text-sec); font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s; font-family: 'DM Sans', sans-serif; }
+.rest-action-btn.visited { background: var(--green); color: #fff; border-color: var(--green); }
+.rest-action-btn.saved { background: var(--blue); color: #fff; border-color: var(--blue); }
+.rest-action-btn.review { background: var(--primary); color: #fff; border-color: var(--primary); }
+.breakdown { display: flex; justify-content: space-around; background: var(--elevated); margin: 0 20px 16px; border-radius: var(--radius); padding: 16px; }
+.breakdown-item { text-align: center; }
+.breakdown-val { font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 800; color: var(--secondary); }
+.breakdown-label { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+.detail-tabs { display: flex; border-bottom: 1px solid var(--border); margin: 0 20px 16px; }
+.detail-tab { flex: 1; padding: 10px 0; border: none; background: none; cursor: pointer; color: var(--text-muted); border-bottom: 2px solid transparent; font-size: 14px; font-family: 'DM Sans', sans-serif; margin-bottom: -1px; transition: all 0.2s; }
+.detail-tab.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 700; }
+.review-card { background: var(--elevated); border-radius: var(--radius); padding: 14px; margin: 0 20px 10px; }
+.review-header { display: flex; gap: 10px; margin-bottom: 8px; }
+.back-btn { background: rgba(0,0,0,0.4); border: none; border-radius: 50%; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #fff; position: absolute; top: 56px; left: 16px; z-index: 10; }
+
+/* ── Empty state ── */
+.empty-state { text-align: center; padding: 60px 20px; }
+.empty-emoji { font-size: 48px; display: block; margin-bottom: 14px; }
+.empty-title { font-family: 'Syne', sans-serif; font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+.empty-sub { color: var(--text-muted); font-size: 14px; margin-bottom: 20px; }
+
+/* ── Loading ── */
+.loading { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 60px; gap: 14px; color: var(--text-muted); }
+.spinner { width: 28px; height: 28px; border: 2px solid var(--border-med); border-top-color: var(--primary); border-radius: 50%; animation: spin 0.7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Modal ── */
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 200; align-items: flex-end; justify-content: center; }
+.modal-overlay.open { display: flex; }
+.modal { background: var(--surface); border-radius: 20px 20px 0 0; width: 100%; max-width: 430px; max-height: 90vh; overflow-y: auto; padding: 20px 20px 40px; }
+.modal-handle { width: 36px; height: 4px; background: var(--border-med); border-radius: 2px; margin: 0 auto 20px; }
+.modal-title { font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 800; margin-bottom: 20px; }
+.modal-actions { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+.modal-cancel { color: var(--primary); font-size: 16px; background: none; border: none; cursor: pointer; }
+.modal-save { color: var(--primary); font-size: 16px; font-weight: 700; background: none; border: none; cursor: pointer; }
+.star-picker { display: flex; gap: 6px; margin-bottom: 16px; }
+.star-pick { font-size: 32px; cursor: pointer; transition: transform 0.1s; color: var(--border-med); }
+.star-pick.filled { color: var(--secondary); }
+.sub-stars { display: flex; justify-content: space-between; margin-bottom: 20px; }
+.sub-star-group { text-align: center; }
+.sub-star-label { font-size: 11px; color: var(--text-muted); margin-bottom: 6px; }
+.sub-star-row { display: flex; gap: 2px; }
+.sub-star { font-size: 18px; cursor: pointer; color: var(--border-med); }
+.sub-star.filled { color: var(--secondary); }
+textarea { width: 100%; background: var(--elevated); border: 1px solid var(--border-med); border-radius: var(--radius); padding: 12px; color: var(--text); font-size: 14px; font-family: 'DM Sans', sans-serif; outline: none; resize: none; min-height: 100px; margin-bottom: 16px; }
+textarea:focus { border-color: var(--primary); }
+
+/* ── Settings ── */
+.settings-section { margin-bottom: 24px; }
+.settings-label { font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; padding: 0 20px; margin-bottom: 8px; }
+.settings-group { background: var(--surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.settings-row { display: flex; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--border); cursor: pointer; transition: background 0.2s; }
+.settings-row:hover { background: var(--elevated); }
+.settings-row:last-child { border-bottom: none; }
+.settings-icon { width: 32px; height: 32px; border-radius: 8px; background: rgba(255,69,0,0.1); display: flex; align-items: center; justify-content: center; margin-right: 12px; flex-shrink: 0; }
+.settings-icon.danger { background: rgba(231,76,60,0.1); }
+.settings-row-content { flex: 1; }
+.settings-row-label { font-size: 15px; font-weight: 500; }
+.settings-row-label.danger { color: #E74C3C; }
+.settings-row-value { font-size: 12px; color: var(--text-muted); margin-top: 1px; }
+.settings-chevron { color: var(--text-muted); }
+.toggle { width: 44px; height: 24px; background: var(--border-med); border-radius: var(--radius-full); position: relative; cursor: pointer; transition: background 0.2s; border: none; }
+.toggle.on { background: var(--primary); }
+.toggle::after { content: ''; width: 18px; height: 18px; background: #fff; border-radius: 50%; position: absolute; top: 3px; left: 3px; transition: left 0.2s; }
+.toggle.on::after { left: 23px; }
+
+/* ── Scrollable content area ── */
+.scroll-content { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.scroll-content::-webkit-scrollbar { display: none; }
+
+/* ── Social links ── */
+.social-link { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--elevated); border-radius: var(--radius-full); border: 1px solid var(--border); font-size: 12px; color: var(--text-sec); }
+.social-links-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+
+/* ── Misc ── */
+.section-label { font-size: 15px; font-weight: 700; padding: 0 20px; margin-bottom: 10px; }
+.divider { height: 1px; background: var(--border); margin: 0; }
+.address-row { display: flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: 14px; padding: 0 20px; margin-bottom: 16px; }
+</style>
+</head>
+<body data-theme="dark">
+<div class="shell" id="app">
+
+<!-- Auth Screen -->
+<div class="screen" id="screen-auth" style="display:none!important">
+  <div class="auth-hero">
+    <span class="auth-emoji">🍜</span>
+    <div class="logo">slurp</div>
+    <div class="tagline">Bengaluru's food social network</div>
+  </div>
+  <div class="auth-form">
+    <div id="auth-error" class="error-msg" style="display:none"></div>
+    <h2 class="auth-title" id="auth-title">Welcome back 👋</h2>
+    <p class="auth-sub" id="auth-sub">Sign in to continue</p>
+    <div id="signup-fields" style="display:none">
+      <div style="position:relative">
+        <input class="inp" id="inp-username" placeholder="Username (e.g. rithvik_eats)" autocapitalize="none">
+        <span id="username-status" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:16px"></span>
+      </div>
+      <input class="inp" id="inp-fullname" placeholder="Full name (optional)">
+    </div>
+    <input class="inp" id="inp-email" type="email" placeholder="Email" autocapitalize="none">
+    <input class="inp" id="inp-password" type="password" placeholder="Password">
+    <button class="btn" id="auth-submit-btn" onclick="handleAuth()">Sign In</button>
+    <div class="auth-toggle">
+      <span id="auth-toggle-text">Don't have an account?</span>
+      <span onclick="toggleAuthMode()"> <span id="auth-mode-link">Sign up</span></span>
+    </div>
+  </div>
+</div>
+
+<!-- Tab Bar (auth screen hidden in demo) -->
+<div class="tab-bar" id="tab-bar" style="display:none">
+  <button class="tab-btn active" onclick="showTab('feed')" id="tab-feed">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+    Feed
+  </button>
+  <button class="tab-btn" onclick="showTab('discover')" id="tab-discover">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    Discover
+  </button>
+  <button class="tab-btn" onclick="showTab('leaderboard')" id="tab-leaderboard">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+    Ranks
+  </button>
+  <button class="tab-btn" onclick="showTab('profile')" id="tab-profile">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+    Me
+  </button>
+</div>
+
+<!-- Feed Screen -->
+<div class="screen" id="screen-feed">
+  <div class="top-bar">
+    <h1>slurp 🍜</h1>
+    <div class="top-bar-actions">
+      <button class="icon-btn" onclick="showTab('notifications')" style="position:relative">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
+        <span class="notif-badge" id="notif-badge" style="display:none">0</span>
+      </button>
+      <img class="avatar-sm" id="feed-avatar" src="" onclick="showTab('profile')">
+    </div>
+  </div>
+  <div class="scroll-content">
+    <div id="suggested-section">
+      <div class="section-label">✨ Suggested for you</div>
+      <div class="suggested-scroll" id="suggested-list"></div>
+    </div>
+    <div class="feed-tabs">
+      <button class="feed-tab active" onclick="switchFeedTab('following')" id="ftab-following">👥 Following</button>
+      <button class="feed-tab" onclick="switchFeedTab('trending')" id="ftab-trending">🔥 Trending</button>
+    </div>
+    <div id="feed-posts"></div>
+  </div>
+</div>
+
+<!-- Discover Screen -->
+<div class="screen" id="screen-discover">
+  <div class="top-bar">
+    <h1>Discover</h1>
+  </div>
+  <div class="scroll-content">
+    <div style="display:flex;gap:8px;padding:0 20px 14px;align-items:center">
+      <div style="position:relative;flex:1">
+        <span class="search-icon">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        </span>
+        <input class="inp search-bar" id="search-inp" placeholder="Search..." oninput="handleSearch()" style="margin:0;padding-left:36px">
+      </div>
+      <button class="icon-btn" onclick="toggleFilterModal()">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="6" x2="20" y2="6"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="11" y1="18" x2="13" y2="18"/></svg>
+      </button>
+    </div>
+    <div style="display:flex;gap:0;padding:0 20px 14px;border-bottom:1px solid var(--border);margin-bottom:14px">
+      <button class="feed-tab active" onclick="switchDiscoverTab('restaurants')" id="dtab-restaurants" style="border-bottom:2px solid var(--primary);color:var(--primary)">🍽️ Places</button>
+      <button class="feed-tab" onclick="switchDiscoverTab('people')" id="dtab-people">👥 People</button>
+    </div>
+    <div class="cuisine-scroll" id="cuisine-chips"></div>
+    <div class="sort-scroll" id="sort-chips">
+      <button class="sort-chip active" onclick="setSort('popular')" data-sort="popular">🔥 Popular</button>
+      <button class="sort-chip" onclick="setSort('rating')" data-sort="rating">⭐ Top Rated</button>
+      <button class="sort-chip" onclick="setSort('reviews')" data-sort="reviews">💬 Most Reviewed</button>
+    </div>
+    <div id="discover-results" style="padding:0 20px"></div>
+    <div id="people-results"></div>
+  </div>
+</div>
+
+<!-- Leaderboard Screen -->
+<div class="screen" id="screen-leaderboard">
+  <div class="lb-header">
+    <div class="lb-title">🏆 Leaderboard</div>
+    <div class="lb-sub">Bengaluru's top food explorers</div>
+  </div>
+  <div class="scroll-content">
+    <div class="lb-my-rank" id="lb-my-rank" style="display:none">
+      <span style="font-size:32px">🎯</span>
+      <div style="flex:1">
+        <div style="color:rgba(255,255,255,0.75);font-size:13px">Your rank</div>
+        <div style="color:#fff;font-family:Syne,sans-serif;font-size:22px;font-weight:800" id="lb-my-rank-val">#—</div>
+      </div>
+      <div style="text-align:right">
+        <div style="color:rgba(255,255,255,0.75);font-size:12px" id="lb-my-filter-label"></div>
+        <div style="color:#fff;font-size:18px;font-weight:700" id="lb-my-stat">0</div>
+      </div>
+    </div>
+    <div class="lb-scope">
+      <button class="lb-scope-btn active" onclick="setLbScope('global')" id="lbscope-global">🌍 Global</button>
+      <button class="lb-scope-btn" onclick="setLbScope('following')" id="lbscope-following">👥 Following</button>
+    </div>
+    <div class="lb-filters">
+      <button class="lb-filter active" onclick="setLbFilter('restaurants_visited')" data-filter="restaurants_visited">🍽️ Most Visited</button>
+      <button class="lb-filter" onclick="setLbFilter('cuisines_tried')" data-filter="cuisines_tried">🌍 Most Cuisines</button>
+      <button class="lb-filter" onclick="setLbFilter('total_reviews')" data-filter="total_reviews">✍️ Most Reviews</button>
+      <button class="lb-filter" onclick="setLbFilter('total_posts')" data-filter="total_posts">📸 Most Posts</button>
+      <button class="lb-filter" onclick="setLbFilter('follower_count')" data-filter="follower_count">👥 Most Followed</button>
+    </div>
+    <div id="lb-list"></div>
+  </div>
+</div>
+
+<!-- Profile Screen -->
+<div class="screen" id="screen-profile">
+  <div class="profile-header">
+    <div id="profile-back" style="display:none;margin-bottom:16px;cursor:pointer" onclick="goBack()">← Back</div>
+    <div class="profile-top">
+      <div class="profile-avatar-wrap">
+        <img class="profile-avatar" id="profile-avatar" src="">
+      </div>
+      <div style="flex:1">
+        <div class="profile-username" id="profile-username">@username</div>
+        <div style="font-size:14px;color:var(--text-sec);margin-bottom:6px" id="profile-fullname"></div>
+        <div class="profile-bio" id="profile-bio"></div>
+        <div class="social-links-row" id="profile-social"></div>
+      </div>
+    </div>
+    <div class="profile-stats">
+      <div class="stat-item" onclick="showFollowers()">
+        <div class="stat-val" id="stat-posts">0</div>
+        <div class="stat-label">Posts</div>
+      </div>
+      <div class="stat-item" onclick="showFollowers()">
+        <div class="stat-val" id="stat-followers">0</div>
+        <div class="stat-label">Followers</div>
+      </div>
+      <div class="stat-item" onclick="showFollowing()">
+        <div class="stat-val" id="stat-following">0</div>
+        <div class="stat-label">Following</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-val" id="stat-reviews">0</div>
+        <div class="stat-label">Reviews</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center" id="profile-actions"></div>
+  </div>
+  <div style="display:flex;border-bottom:1px solid var(--border);margin:0 20px">
+    <button class="profile-tab active" onclick="switchProfileTab('posts')" id="ptab-posts">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+    </button>
+    <button class="profile-tab" onclick="switchProfileTab('reviews')" id="ptab-reviews">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+    </button>
+    <button class="profile-tab" onclick="switchProfileTab('visited')" id="ptab-visited">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+    </button>
+    <button class="profile-tab" onclick="switchProfileTab('wishlist')" id="ptab-wishlist">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg>
+    </button>
+  </div>
+  <div class="scroll-content profile-content" id="profile-content"></div>
+</div>
+
+<!-- Restaurant Detail Screen -->
+<div class="screen" id="screen-restaurant">
+  <div class="scroll-content">
+    <div style="position:relative">
+      <img class="rest-hero" id="rest-hero-img" src="">
+      <button class="back-btn" onclick="goBack()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <div class="rest-overlay">
+        <div style="font-size:13px;color:rgba(255,255,255,0.8);margin-bottom:4px" id="rest-cuisine-label"></div>
+        <div class="rest-detail-name" id="rest-detail-name"></div>
+        <div class="rest-detail-meta" id="rest-detail-meta"></div>
+      </div>
+    </div>
+    <div class="address-row" id="rest-address"></div>
+    <div class="rest-actions" id="rest-action-btns"></div>
+    <div class="breakdown" id="rest-breakdown" style="display:none"></div>
+    <div class="detail-tabs">
+      <button class="detail-tab active" onclick="switchDetailTab('reviews')" id="rdtab-reviews">Reviews</button>
+      <button class="detail-tab" onclick="switchDetailTab('photos')" id="rdtab-photos">Photos</button>
+    </div>
+    <div id="rest-tab-content"></div>
+  </div>
+</div>
+
+<!-- Notifications Screen -->
+<div class="screen" id="screen-notifications">
+  <div class="top-bar">
+    <button class="icon-btn" onclick="goBack()">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+    </button>
+    <h1 style="font-size:20px">Notifications</h1>
+    <div style="width:22px"></div>
+  </div>
+  <div class="scroll-content" id="notifications-list"></div>
+</div>
+
+<!-- Settings Screen -->
+<div class="screen" id="screen-settings">
+  <div class="top-bar">
+    <button class="icon-btn" onclick="goBack()">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+    </button>
+    <h1 style="font-size:20px">Settings</h1>
+    <div style="width:22px"></div>
+  </div>
+  <div class="scroll-content" style="padding-top:16px">
+    <div class="settings-section">
+      <div class="settings-label">Account</div>
+      <div class="settings-group">
+        <div class="settings-row" onclick="openModal('modal-username')">
+          <div class="settings-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></div>
+          <div class="settings-row-content"><div class="settings-row-label">Change Username</div><div class="settings-row-value" id="settings-username-val">Once per 30 days</div></div>
+          <svg class="settings-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+        </div>
+        <div class="settings-row" onclick="openModal('modal-displayname')">
+          <div class="settings-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>
+          <div class="settings-row-content"><div class="settings-row-label">Display Name</div><div class="settings-row-value" id="settings-displayname-val">Change anytime</div></div>
+          <svg class="settings-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+        </div>
+        <div class="settings-row" onclick="openModal('modal-password')">
+          <div class="settings-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg></div>
+          <div class="settings-row-content"><div class="settings-row-label">Change Password</div></div>
+          <svg class="settings-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+        </div>
+      </div>
+    </div>
+    <div class="settings-section">
+      <div class="settings-label">Appearance</div>
+      <div class="settings-group">
+        <div class="settings-row" onclick="toggleTheme()">
+          <div class="settings-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></div>
+          <div class="settings-row-content"><div class="settings-row-label">Dark Mode</div></div>
+          <button class="toggle on" id="theme-toggle" onclick="event.stopPropagation();toggleTheme()"></button>
+        </div>
+      </div>
+    </div>
+    <div class="settings-section">
+      <div class="settings-label">Restaurant Owner</div>
+      <div class="settings-group">
+        <div class="settings-row" id="owner-settings-row" onclick="openModal('modal-owner')">
+          <div class="settings-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></div>
+          <div class="settings-row-content"><div class="settings-row-label" id="owner-row-label">Apply as Restaurant Owner</div><div class="settings-row-value" id="owner-row-value">Get verified to view restaurant stats</div></div>
+          <svg class="settings-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+        </div>
+      </div>
+    </div>
+    <div class="settings-section">
+      <div class="settings-label">Account Actions</div>
+      <div class="settings-group">
+        <div class="settings-row" onclick="handleLogout()">
+          <div class="settings-icon danger"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#E74C3C" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></div>
+          <div class="settings-row-content"><div class="settings-row-label danger">Sign Out</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Modals ── -->
+<!-- Review modal -->
+<div class="modal-overlay" id="modal-review">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-actions">
+      <button class="modal-cancel" onclick="closeModal('modal-review')">Cancel</button>
+      <div class="modal-title" style="margin:0;font-size:16px" id="review-modal-title">Write a review</div>
+      <button class="modal-save" onclick="submitReview()">Post</button>
+    </div>
+    <div>
+      <div style="margin-bottom:12px;font-weight:600;font-size:14px">Overall rating</div>
+      <div class="star-picker" id="star-picker"></div>
+      <div class="sub-stars">
+        <div class="sub-star-group"><div class="sub-star-label">🍽️ Food</div><div class="sub-star-row" id="food-stars"></div></div>
+        <div class="sub-star-group"><div class="sub-star-label">🤝 Service</div><div class="sub-star-row" id="service-stars"></div></div>
+        <div class="sub-star-group"><div class="sub-star-label">✨ Ambiance</div><div class="sub-star-row" id="ambiance-stars"></div></div>
+      </div>
+      <textarea id="review-text" placeholder="What did you think? Share your experience..."></textarea>
+    </div>
+  </div>
+</div>
+
+<!-- Username modal -->
+<div class="modal-overlay" id="modal-username">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-actions">
+      <button class="modal-cancel" onclick="closeModal('modal-username')">Cancel</button>
+      <div class="modal-title" style="margin:0;font-size:16px">Change Username</div>
+      <button class="modal-save" onclick="saveUsername()">Save</button>
+    </div>
+    <p style="color:var(--text-muted);font-size:14px;margin-bottom:16px">You can change your username once every 30 days.</p>
+    <div style="position:relative">
+      <input class="inp" id="new-username-inp" placeholder="new_username" style="padding-left:28px" oninput="checkUsernameAvail(this.value)" autocapitalize="none">
+      <span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--text-muted)">@</span>
+      <span id="username-avail-indicator" style="position:absolute;right:12px;top:50%;transform:translateY(-50%)"></span>
+    </div>
+    <div id="username-avail-msg" style="font-size:12px;margin-top:4px"></div>
+  </div>
+</div>
+
+<!-- Display name modal -->
+<div class="modal-overlay" id="modal-displayname">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-actions">
+      <button class="modal-cancel" onclick="closeModal('modal-displayname')">Cancel</button>
+      <div class="modal-title" style="margin:0;font-size:16px">Display Name</div>
+      <button class="modal-save" onclick="saveDisplayName()">Save</button>
+    </div>
+    <input class="inp" id="new-displayname-inp" placeholder="Your full name">
+  </div>
+</div>
+
+<!-- Password modal -->
+<div class="modal-overlay" id="modal-password">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-actions">
+      <button class="modal-cancel" onclick="closeModal('modal-password')">Cancel</button>
+      <div class="modal-title" style="margin:0;font-size:16px">Change Password</div>
+      <button class="modal-save" onclick="savePassword()">Save</button>
+    </div>
+    <input class="inp" id="new-password-inp" type="password" placeholder="New password">
+    <input class="inp" id="confirm-password-inp" type="password" placeholder="Confirm new password">
+  </div>
+</div>
+
+<!-- Owner application modal -->
+<div class="modal-overlay" id="modal-owner">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-actions">
+      <button class="modal-cancel" onclick="closeModal('modal-owner')">Cancel</button>
+      <div class="modal-title" style="margin:0;font-size:16px">Apply as Owner</div>
+      <button class="modal-save" onclick="submitOwnerApplication()">Submit</button>
+    </div>
+    <p style="color:var(--text-muted);font-size:14px;margin-bottom:16px">Tell us about your restaurant and we'll verify your ownership.</p>
+    <input class="inp" id="owner-rest-name" placeholder="Restaurant name *">
+    <input class="inp" id="owner-phone" placeholder="Phone number *" type="tel">
+    <input class="inp" id="owner-email" placeholder="Email *" type="email">
+    <textarea id="owner-message" placeholder="Additional info..." style="min-height:80px"></textarea>
+  </div>
+</div>
+
+<!-- Filter modal -->
+<div class="modal-overlay" id="modal-filter">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-actions">
+      <button class="modal-cancel" onclick="resetFilters()">Reset</button>
+      <div class="modal-title" style="margin:0;font-size:16px">Filters</div>
+      <button class="modal-save" onclick="applyFilters()">Apply</button>
+    </div>
+    <div style="margin-bottom:20px">
+      <div style="font-weight:700;font-size:14px;margin-bottom:10px">Dietary</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="cuisine-chip" onclick="toggleFilterChip(this,'dietary','veg')">🥦 Vegetarian</button>
+        <button class="cuisine-chip" onclick="toggleFilterChip(this,'dietary','nonveg')">🍖 Non-Veg</button>
+      </div>
+    </div>
+    <div style="margin-bottom:20px">
+      <div style="font-weight:700;font-size:14px;margin-bottom:10px">Price Range</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="cuisine-chip" onclick="toggleFilterChip(this,'price',1)">₹ Under ₹200</button>
+        <button class="cuisine-chip" onclick="toggleFilterChip(this,'price',2)">₹₹ ₹200–500</button>
+        <button class="cuisine-chip" onclick="toggleFilterChip(this,'price',3)">₹₹₹ ₹500–1000</button>
+        <button class="cuisine-chip" onclick="toggleFilterChip(this,'price',4)">₹₹₹₹ Above ₹1000</button>
+      </div>
+    </div>
+    <div style="margin-bottom:20px">
+      <div style="font-weight:700;font-size:14px;margin-bottom:10px">Minimum Rating</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="cuisine-chip" onclick="toggleFilterChip(this,'rating',4.5)">4.5+ ⭐</button>
+        <button class="cuisine-chip" onclick="toggleFilterChip(this,'rating',4.0)">4.0+ ⭐</button>
+        <button class="cuisine-chip" onclick="toggleFilterChip(this,'rating',3.5)">3.5+ ⭐</button>
+      </div>
+    </div>
+    <div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-top:1px solid var(--border)">
+        <div><div style="font-weight:600">🅿️ Parking available</div></div>
+        <button class="toggle" id="filter-parking" onclick="this.classList.toggle('on')"></button>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-top:1px solid var(--border)">
+        <div><div style="font-weight:600">🐾 Pet friendly</div></div>
+        <button class="toggle" id="filter-pet" onclick="this.classList.toggle('on')"></button>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-top:1px solid var(--border)">
+        <div><div style="font-weight:600">📶 Free WiFi</div></div>
+        <button class="toggle" id="filter-wifi" onclick="this.classList.toggle('on')"></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- end shell -->
+
+<script>
+const SUPABASE_URL = 'https://ajmefddcxetozjycjdiy.supabase.co'
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFqbWVmZGRjeGV0b3pqeWNqZGl5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgwMDI1NDMsImV4cCI6MjA5MzU3ODU0M30.DuRb7p4O7J2ehyYeLQ3kKXfpy4ozodVBct2WY6tdQY0'
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+
+// ── State ──────────────────────────────────────────────────
+let currentUser = null, currentProfile = null
+let currentScreen = 'auth', prevScreen = null
+let feedTab = 'trending', discoverTab = 'restaurants', profileTab = 'posts', detailTab = 'reviews'
+let lbFilter = 'restaurants_visited', lbScope = 'global'
+let searchTimeout, currentSort = 'popular', activeCuisine = ''
+let currentRestaurantId = null, viewingUserId = null
+let reviewRatings = { overall: 4, food: 4, service: 4, ambiance: 4 }
+let isDark = true
+let activeFilters = { dietary: null, prices: [], minRating: null, parking: false, pet: false, wifi: false }
+
+// ── Demo Init (no login) ─────────────────────────────────────
+async function initDemo() {
+  const { data } = await sb.from('profiles').select('*').eq('username', 'rithvik').maybeSingle()
+  if (data) {
+    currentUser = { id: data.id }
+    currentProfile = data
+  } else {
+    // fallback mock if username not found
+    currentUser = { id: 'demo-user' }
+    currentProfile = { id: 'demo-user', username: 'rithvik', full_name: 'Rithvik', bio: 'Bengaluru food explorer 🍜', avatar_url: 'https://api.dicebear.com/7.x/avataaars/svg?seed=rithvik' }
+  }
+  document.getElementById('tab-bar').style.display = 'flex'
+  showTab('feed')
+  loadFeed()
+}
+initDemo()
+
+// ── Auth ────────────────────────────────────────────────────
+let authMode = 'login'
+function toggleAuthMode() {
+  authMode = authMode === 'login' ? 'signup' : 'login'
+  document.getElementById('auth-title').textContent = authMode === 'login' ? 'Welcome back 👋' : 'Join Slurp 🍜'
+  document.getElementById('auth-sub').textContent = authMode === 'login' ? 'Sign in to continue' : 'Create your food journal'
+  document.getElementById('auth-submit-btn').textContent = authMode === 'login' ? 'Sign In' : 'Create Account'
+  document.getElementById('auth-toggle-text').textContent = authMode === 'login' ? "Don't have an account?" : 'Already have an account?'
+  document.getElementById('auth-mode-link').textContent = authMode === 'login' ? 'Sign up' : 'Sign in'
+  document.getElementById('signup-fields').style.display = authMode === 'signup' ? 'block' : 'none'
+  document.getElementById('auth-error').style.display = 'none'
+}
+
+async function handleAuth() {
+  const email = document.getElementById('inp-email').value.trim()
+  const password = document.getElementById('inp-password').value
+  const btn = document.getElementById('auth-submit-btn')
+  const errEl = document.getElementById('auth-error')
+  errEl.style.display = 'none'
+  if (!email || !password) { showError(errEl, 'Fill in all fields'); return }
+  btn.disabled = true; btn.textContent = 'Please wait...'
+  try {
+    if (authMode === 'signup') {
+      const username = document.getElementById('inp-username').value.trim()
+      const fullName = document.getElementById('inp-fullname').value.trim()
+      if (!username) { showError(errEl, 'Username is required'); return }
+      const { data: ex } = await sb.from('profiles').select('id').eq('username', username).maybeSingle()
+      if (ex) { showError(errEl, 'Username already taken'); return }
+      const { error } = await sb.auth.signUp({ email, password, options: { data: { username, full_name: fullName } } })
+      if (error) throw error
+      showError(errEl, '✅ Account created! Please check your email to confirm, then sign in.', true)
+      authMode = 'login'; toggleAuthMode()
+    } else {
+      const { error } = await sb.auth.signInWithPassword({ email, password })
+      if (error) throw error
+    }
+  } catch (e) { showError(errEl, e.message) }
+  btn.disabled = false; btn.textContent = authMode === 'login' ? 'Sign In' : 'Create Account'
+}
+
+function showError(el, msg, success = false) {
+  el.textContent = msg; el.style.display = 'block'
+  el.style.background = success ? 'rgba(46,204,113,0.12)' : 'rgba(255,69,0,0.12)'
+  el.style.borderColor = success ? 'rgba(46,204,113,0.3)' : 'rgba(255,69,0,0.3)'
+  el.style.color = success ? '#2ECC71' : 'var(--primary)'
+}
+
+function handleLogout() {
+  alert('Demo mode — logout disabled')
+}
+
+// ── Navigation ──────────────────────────────────────────────
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'))
+  document.getElementById('screen-' + id).classList.add('active')
+  currentScreen = id
+}
+
+function showTab(tab) {
+  const mainTabs = ['feed','discover','leaderboard','profile']
+  if (mainTabs.includes(tab)) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'))
+    document.getElementById('tab-' + tab)?.classList.add('active')
+  }
+  prevScreen = currentScreen
+  showScreen(tab)
+  if (tab === 'feed') loadFeed()
+  if (tab === 'discover') loadDiscover()
+  if (tab === 'leaderboard') loadLeaderboard()
+  if (tab === 'profile') { viewingUserId = currentUser?.id; loadProfile(currentUser?.id) }
+  if (tab === 'notifications') loadNotifications()
+}
+
+function goBack() {
+  if (prevScreen) { showScreen(prevScreen); prevScreen = null }
+  else showTab('feed')
+}
+
+// ── Feed ────────────────────────────────────────────────────
+async function loadFeed() {
+  if (!currentUser) return
+  const avatar = currentProfile?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${currentProfile?.username}`
+  document.getElementById('feed-avatar').src = avatar
+
+  // Suggested
+  const { data: visited } = await sb.from('visits').select('restaurant_id').eq('user_id', currentUser.id)
+  const visitedIds = visited?.map(v => v.restaurant_id) || []
+  let q = sb.from('restaurants').select('*').order('google_rating', { ascending: false }).limit(10)
+  const { data: suggested } = await q
+  const notVisited = (suggested || []).filter(r => !visitedIds.includes(r.id)).slice(0, 8)
+  renderSuggested(notVisited)
+
+  loadFeedPosts()
+}
+
+function renderSuggested(restaurants) {
+  const el = document.getElementById('suggested-list')
+  el.innerHTML = restaurants.map(r => `
+    <div class="suggest-card" onclick="openRestaurant('${r.id}')">
+      <img class="suggest-cover" src="${r.cover_image || 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=300'}" loading="lazy">
+      <div class="suggest-info">
+        <div class="suggest-name">${r.name}</div>
+        <div class="suggest-cuisine">${cuisineEmoji(r.cuisine)} ${r.cuisine}</div>
+        ${r.google_rating ? `<div style="color:var(--secondary);font-size:12px">★ ${r.google_rating}</div>` : ''}
+      </div>
+    </div>
+  `).join('')
+}
+
+async function loadFeedPosts() {
+  const el = document.getElementById('feed-posts')
+  el.innerHTML = '<div class="loading"><div class="spinner"></div></div>'
+  let posts = []
+  if (feedTab === 'following') {
+    const { data: follows } = await sb.from('follows').select('following_id').eq('follower_id', currentUser.id)
+    const ids = follows?.map(f => f.following_id) || []
+    if (ids.length > 0) {
+      const { data } = await sb.from('posts').select('*, profiles(username, avatar_url), restaurants(id, name)').in('user_id', ids).order('created_at', { ascending: false }).limit(20)
+      posts = data || []
+    }
+  } else {
+    const { data } = await sb.from('posts').select('*, profiles(username, avatar_url), restaurants(id, name)').order('created_at', { ascending: false }).limit(20)
+    posts = data || []
+  }
+  if (!posts.length) {
+    el.innerHTML = `<div class="empty-state"><span class="empty-emoji">🍽️</span><div class="empty-title">${feedTab === 'following' ? 'Follow food lovers to see their posts' : 'No posts yet'}</div><div class="empty-sub">Discover and follow people</div></div>`
+    return
+  }
+  el.innerHTML = posts.map(p => renderPost(p)).join('')
+}
+
+function renderPost(p) {
+  const username = p.profiles?.username || 'user'
+  const avatar = p.profiles?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${username}`
+  const restName = p.restaurants?.name || ''
+  const restId = p.restaurants?.id || p.restaurant_id
+  const caption = (p.caption || '').replace(/@(\w+)/g, '<span class="mention">@$1</span>')
+  return `
+    <div class="card">
+      <div class="post-header">
+        <img class="post-avatar" src="${avatar}" onclick="openUserProfile('${p.user_id}')" loading="lazy">
+        <div>
+          <div class="post-user" onclick="openUserProfile('${p.user_id}')">${username}</div>
+          <div class="post-location" onclick="openRestaurant('${restId}')">📍 ${restName}</div>
+        </div>
+        <div class="post-time">${timeAgo(p.created_at)}</div>
+      </div>
+      <img class="post-img" src="${p.image_url}" loading="lazy">
+      ${p.dish_name ? `<div style="padding:8px 14px 0;font-size:12px;color:var(--text-muted)">🍽️ ${p.dish_name}</div>` : ''}
+      <div class="post-actions">
+        <button class="like-btn" id="like-${p.id}" onclick="toggleLike('${p.id}', this)">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/></svg>
+          <span id="likes-${p.id}">—</span>
+        </button>
+      </div>
+      ${p.caption ? `<div class="post-caption"><strong>${username}</strong> ${caption}</div>` : ''}
+    </div>
+  `
+}
+
+async function toggleLike(postId, btn) {
+  if (!currentUser) return
+  const { data: existing } = await sb.from('post_likes').select('post_id').eq('post_id', postId).eq('user_id', currentUser.id).maybeSingle()
+  if (existing) {
+    await sb.from('post_likes').delete().eq('post_id', postId).eq('user_id', currentUser.id)
+    btn.classList.remove('liked')
+  } else {
+    await sb.from('post_likes').insert({ post_id: postId, user_id: currentUser.id })
+    btn.classList.add('liked')
+  }
+  const { count } = await sb.from('post_likes').select('*', { count: 'exact', head: true }).eq('post_id', postId)
+  document.getElementById('likes-' + postId).textContent = count || 0
+}
+
+function switchFeedTab(tab) {
+  feedTab = tab
+  document.getElementById('ftab-following').classList.toggle('active', tab === 'following')
+  document.getElementById('ftab-trending').classList.toggle('active', tab === 'trending')
+  loadFeedPosts()
+}
+
+async function updateNotifBadge() {
+  if (!currentUser) return
+  const { count } = await sb.from('notifications').select('*', { count: 'exact', head: true }).eq('user_id', currentUser.id).eq('read', false)
+  const badge = document.getElementById('notif-badge')
+  if (count > 0) { badge.style.display = 'flex'; badge.textContent = count }
+  else badge.style.display = 'none'
+}
+
+// ── Discover ─────────────────────────────────────────────────
+const CUISINES = ['South Indian','North Indian','Chinese','Italian','American','Café','Fast Food','Pizza','Seafood','Vegetarian','Japanese','Thai','Andhra','Coastal Indian','Bakery','Bar & Grill']
+
+function loadDiscover() {
+  renderCuisineChips()
+  searchRestaurants()
+}
+
+function renderCuisineChips() {
+  const el = document.getElementById('cuisine-chips')
+  el.innerHTML = `<button class="cuisine-chip active" onclick="setCuisine('',this)">All</button>` +
+    CUISINES.map(c => `<button class="cuisine-chip" onclick="setCuisine('${c}',this)">${cuisineEmoji(c)} ${c}</button>`).join('')
+}
+
+function setCuisine(c, btn) {
+  activeCuisine = c
+  document.querySelectorAll('.cuisine-chip').forEach(b => b.classList.remove('active'))
+  btn.classList.add('active')
+  searchRestaurants()
+}
+
+function setSort(s) {
+  currentSort = s
+  document.querySelectorAll('.sort-chip').forEach(b => b.classList.remove('active'))
+  document.querySelector(`[data-sort="${s}"]`)?.classList.add('active')
+  searchRestaurants()
+}
+
+let searchQ = ''
+function handleSearch() {
+  searchQ = document.getElementById('search-inp').value
+  clearTimeout(searchTimeout)
+  searchTimeout = setTimeout(() => {
+    if (discoverTab === 'restaurants') searchRestaurants()
+    else searchPeople()
+  }, 350)
+}
+
+async function searchRestaurants() {
+  const el = document.getElementById('discover-results')
+  el.innerHTML = '<div class="loading"><div class="spinner"></div></div>'
+  let q = sb.from('restaurants').select('*')
+  if (searchQ) q = q.ilike('name', `%${searchQ}%`)
+  if (activeCuisine) q = q.eq('cuisine', activeCuisine)
+  if (activeFilters.prices.length > 0) q = q.in('price_range', activeFilters.prices)
+  if (activeFilters.parking) q = q.eq('has_parking', true)
+  if (activeFilters.pet) q = q.eq('pet_friendly', true)
+  if (activeFilters.wifi) q = q.eq('has_wifi', true)
+  q = q.limit(40)
+  let { data } = await q
+  data = data || []
+  if (activeFilters.minRating) data = data.filter(r => (r.google_rating || 0) >= activeFilters.minRating)
+  if (currentSort === 'popular') data.sort((a,b) => ((b.google_rating||0)*Math.log1p(b.google_review_count||0)) - ((a.google_rating||0)*Math.log1p(a.google_review_count||0)))
+  else if (currentSort === 'rating') data.sort((a,b) => (b.google_rating||0)-(a.google_rating||0))
+  else if (currentSort === 'reviews') data.sort((a,b) => (b.google_review_count||0)-(a.google_review_count||0))
+  el.innerHTML = data.length ? data.map(r => renderRestCard(r)).join('') : '<div class="empty-state"><span class="empty-emoji">🔍</span><div class="empty-title">No restaurants found</div></div>'
+}
+
+function renderRestCard(r) {
+  return `
+    <div class="card card-hover rest-card" onclick="openRestaurant('${r.id}')">
+      <img class="rest-cover" src="${r.cover_image || 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=600'}" loading="lazy">
+      <div class="rest-info">
+        <div class="rest-name">${r.name}</div>
+        <div class="rest-meta">
+          <span class="badge">${cuisineEmoji(r.cuisine)} ${r.cuisine}</span>
+          ${r.google_rating ? `<span class="stars">★ ${r.google_rating}</span>` : ''}
+          <span class="price">${'₹'.repeat(r.price_range || 2)}</span>
+          ${r.google_review_count ? `<span style="font-size:11px;color:var(--text-muted)">${r.google_review_count.toLocaleString()} reviews</span>` : ''}
+        </div>
+        ${r.address ? `<div style="font-size:12px;color:var(--text-muted);margin-top:6px">📍 ${r.address.split(',')[0]}</div>` : ''}
+      </div>
+    </div>
+  `
+}
+
+async function searchPeople() {
+  const el = document.getElementById('people-results')
+  el.innerHTML = '<div class="loading"><div class="spinner"></div></div>'
+  const { data } = await sb.from('profiles').select('id, username, full_name, avatar_url, bio, account_type').ilike('username', `%${searchQ}%`).neq('id', currentUser?.id).limit(30)
+  el.innerHTML = (data || []).map(u => `
+    <div class="person-row" onclick="openUserProfile('${u.id}')">
+      <img class="person-avatar" src="${u.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${u.username}`}" loading="lazy">
+      <div>
+        <div class="person-name">@${u.username} ${u.account_type === 'private' ? '🔒' : ''}</div>
+        <div class="person-bio">${u.bio || 'No bio yet'}</div>
+      </div>
+      <svg class="person-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+    </div>
+  `).join('') || '<div class="empty-state"><span class="empty-emoji">👤</span><div class="empty-title">No users found</div></div>'
+}
+
+function switchDiscoverTab(tab) {
+  discoverTab = tab
+  const rTab = document.getElementById('dtab-restaurants')
+  const pTab = document.getElementById('dtab-people')
+  rTab.classList.toggle('active', tab === 'restaurants')
+  pTab.classList.toggle('active', tab === 'people')
+  rTab.style.borderBottom = tab === 'restaurants' ? '2px solid var(--primary)' : '2px solid transparent'
+  pTab.style.borderBottom = tab === 'people' ? '2px solid var(--primary)' : '2px solid transparent'
+  rTab.style.color = tab === 'restaurants' ? 'var(--primary)' : 'var(--text-muted)'
+  pTab.style.color = tab === 'people' ? 'var(--primary)' : 'var(--text-muted)'
+  document.getElementById('discover-results').style.display = tab === 'restaurants' ? 'block' : 'none'
+  document.getElementById('people-results').style.display = tab === 'people' ? 'block' : 'none'
+  document.getElementById('cuisine-chips').style.display = tab === 'restaurants' ? 'flex' : 'none'
+  document.getElementById('sort-chips').style.display = tab === 'restaurants' ? 'flex' : 'none'
+  if (tab === 'people') searchPeople()
+}
+
+// ── Leaderboard ──────────────────────────────────────────────
+const LB_FILTER_LABELS = { restaurants_visited:'Most Visited', cuisines_tried:'Most Cuisines', total_reviews:'Most Reviews', total_posts:'Most Posts', follower_count:'Most Followed' }
+const LB_MEDALS = ['🥇','🥈','🥉']
+
+function setLbFilter(f) {
+  lbFilter = f
+  document.querySelectorAll('.lb-filter').forEach(b => b.classList.remove('active'))
+  document.querySelector(`[data-filter="${f}"]`)?.classList.add('active')
+  loadLeaderboard()
+}
+
+function setLbScope(s) {
+  lbScope = s
+  document.getElementById('lbscope-global').classList.toggle('active', s === 'global')
+  document.getElementById('lbscope-following').classList.toggle('active', s === 'following')
+  loadLeaderboard()
+}
+
+async function loadLeaderboard() {
+  const el = document.getElementById('lb-list')
+  el.innerHTML = '<div class="loading"><div class="spinner"></div></div>'
+  let q = sb.from('leaderboard').select('*').order(lbFilter, { ascending: false }).limit(50)
+  if (lbScope === 'following' && currentUser) {
+    const { data: fids } = await sb.from('follows').select('following_id').eq('follower_id', currentUser.id)
+    const ids = (fids || []).map(f => f.following_id)
+    ids.push(currentUser.id)
+    q = q.in('id', ids)
+  }
+  const { data } = await q
+  const list = data || []
+  const myIdx = list.findIndex(u => u.id === currentUser?.id)
+  const myRankEl = document.getElementById('lb-my-rank')
+  if (myIdx >= 0) {
+    myRankEl.style.display = 'flex'
+    document.getElementById('lb-my-rank-val').textContent = `#${myIdx + 1}`
+    document.getElementById('lb-my-filter-label').textContent = LB_FILTER_LABELS[lbFilter]
+    document.getElementById('lb-my-stat').textContent = list[myIdx][lbFilter] || 0
+  } else myRankEl.style.display = 'none'
+  el.innerHTML = list.map((u, i) => `
+    <div class="lb-row ${u.id === currentUser?.id ? 'lb-me' : ''}" onclick="openUserProfile('${u.id}')">
+      <div class="lb-rank">${LB_MEDALS[i] || `<span class="lb-rank-num">#${i+1}</span>`}</div>
+      <img class="lb-avatar" src="${u.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${u.username}`}" loading="lazy">
+      <div>
+        <div class="lb-name">@${u.username} ${u.id === currentUser?.id ? '<span style="font-size:11px;color:var(--primary)">YOU</span>' : ''}</div>
+        ${u.full_name ? `<div class="lb-sub-text">${u.full_name}</div>` : ''}
+      </div>
+      <div class="lb-stat">
+        <div class="lb-stat-val">${u[lbFilter] || 0}</div>
+        <div class="lb-stat-label">${LB_FILTER_LABELS[lbFilter]}</div>
+      </div>
+    </div>
+  `).join('') || '<div class="empty-state"><span class="empty-emoji">🏆</span><div class="empty-title">No data yet</div></div>'
+}
+
+// ── Profile ──────────────────────────────────────────────────
+const SOCIAL_ICONS = { instagram:'📸', youtube:'▶️', twitter:'𝕏', snapchat:'👻', tiktok:'🎵' }
+
+async function loadProfile(userId) {
+  if (!userId) return
+  viewingUserId = userId
+  const isMe = userId === currentUser?.id
+  const { data: p } = await sb.from('profiles').select('*').eq('id', userId).single()
+  if (!p) return
+  const { count: fc } = await sb.from('follows').select('*', { count:'exact', head:true }).eq('following_id', userId)
+  const { count: fgc } = await sb.from('follows').select('*', { count:'exact', head:true }).eq('follower_id', userId)
+  const { count: rc } = await sb.from('reviews').select('*', { count:'exact', head:true }).eq('user_id', userId)
+  const { count: pc } = await sb.from('posts').select('*', { count:'exact', head:true }).eq('user_id', userId)
+
+  document.getElementById('profile-avatar').src = p.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${p.username}`
+  document.getElementById('profile-username').textContent = `@${p.username} ${p.account_type === 'private' ? '🔒' : ''}`
+  document.getElementById('profile-fullname').textContent = p.full_name || ''
+  document.getElementById('profile-bio').textContent = p.bio || ''
+  document.getElementById('stat-posts').textContent = pc || 0
+  document.getElementById('stat-followers').textContent = fc || 0
+  document.getElementById('stat-following').textContent = fgc || 0
+  document.getElementById('stat-reviews').textContent = rc || 0
+  document.getElementById('profile-back').style.display = isMe ? 'none' : 'block'
+
+  // Social links
+  const social = p.social_links || {}
+  document.getElementById('profile-social').innerHTML = Object.entries(social).filter(([,v])=>v).map(([k,v]) => `<div class="social-link">${SOCIAL_ICONS[k]||'🔗'} @${v}</div>`).join('')
+
+  // Actions
+  const actionsEl = document.getElementById('profile-actions')
+  if (isMe) {
+    actionsEl.innerHTML = `
+      <button class="follow-btn not-following" style="flex:1" onclick="showScreen('settings');loadSettings()">Edit Profile</button>
+      <button class="settings-btn" onclick="showScreen('settings');loadSettings()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg></button>
+    `
+  } else {
+    const { data: isFollowing } = await sb.from('follows').select('follower_id').eq('follower_id', currentUser.id).eq('following_id', userId).maybeSingle()
+    actionsEl.innerHTML = `<button class="follow-btn ${isFollowing ? 'following' : 'not-following'}" style="flex:1" id="follow-btn-main" onclick="toggleFollow('${userId}')">${isFollowing ? 'Following ✓' : 'Follow'}</button>`
+  }
+
+  loadProfileContent(userId, profileTab)
+}
+
+async function toggleFollow(userId) {
+  const btn = document.getElementById('follow-btn-main')
+  const { data: existing } = await sb.from('follows').select('follower_id').eq('follower_id', currentUser.id).eq('following_id', userId).maybeSingle()
+  if (existing) {
+    await sb.from('follows').delete().eq('follower_id', currentUser.id).eq('following_id', userId)
+    btn.className = 'follow-btn not-following'; btn.style.flex = '1'; btn.textContent = 'Follow'
+    document.getElementById('stat-followers').textContent = parseInt(document.getElementById('stat-followers').textContent) - 1
+  } else {
+    await sb.from('follows').insert({ follower_id: currentUser.id, following_id: userId })
+    btn.className = 'follow-btn following'; btn.style.flex = '1'; btn.textContent = 'Following ✓'
+    document.getElementById('stat-followers').textContent = parseInt(document.getElementById('stat-followers').textContent) + 1
+    await sb.from('notifications').insert({ user_id: userId, from_user_id: currentUser.id, type: 'follow', message: 'started following you' })
+  }
+}
+
+function switchProfileTab(tab) {
+  profileTab = tab
+  document.querySelectorAll('.profile-tab').forEach(b => b.classList.remove('active'))
+  document.getElementById(`ptab-${tab}`).classList.add('active')
+  loadProfileContent(viewingUserId, tab)
+}
+
+async function loadProfileContent(userId, tab) {
+  const el = document.getElementById('profile-content')
+  el.innerHTML = '<div class="loading"><div class="spinner"></div></div>'
+  if (tab === 'posts') {
+    const { data } = await sb.from('posts').select('*').eq('user_id', userId).order('created_at', { ascending: false })
+    if (!data?.length) { el.innerHTML = '<div class="empty-state"><span class="empty-emoji">📸</span><div class="empty-title">No posts yet</div></div>'; return }
+    el.innerHTML = `<div class="posts-grid">${data.map(p => `<img src="${p.image_url}" loading="lazy" onclick="openRestaurant('${p.restaurant_id}')">`).join('')}</div>`
+  } else if (tab === 'reviews') {
+    const { data } = await sb.from('reviews').select('*, restaurants(name)').eq('user_id', userId).order('created_at', { ascending: false })
+    if (!data?.length) { el.innerHTML = '<div class="empty-state"><span class="empty-emoji">✍️</span><div class="empty-title">No reviews yet</div></div>'; return }
+    el.innerHTML = data.map(r => `
+      <div class="review-item" onclick="openRestaurant('${r.restaurant_id}')">
+        <div class="review-rest">${r.restaurants?.name}</div>
+        <div class="stars">${'★'.repeat(Math.round(r.rating))}${'☆'.repeat(5-Math.round(r.rating))}</div>
+        ${r.review_text ? `<div class="review-text">"${r.review_text}"</div>` : ''}
+        <div style="font-size:11px;color:var(--text-muted);margin-top:6px">${timeAgo(r.created_at)}</div>
+      </div>
+    `).join('')
+  } else if (tab === 'visited' || tab === 'wishlist') {
+    const status = tab === 'visited' ? 'visited' : 'want_to_visit'
+    const { data } = await sb.from('visits').select('*, restaurants(id, name, cuisine, cover_image)').eq('user_id', userId).eq('status', status)
+    if (!data?.length) { el.innerHTML = `<div class="empty-state"><span class="empty-emoji">${tab==='visited'?'✅':'📌'}</span><div class="empty-title">Nothing here yet</div></div>`; return }
+    el.innerHTML = data.map(v => v.restaurants ? renderRestCard({ ...v.restaurants, id: v.restaurants.id }) : '').join('')
+  }
+}
+
+function openUserProfile(userId) {
+  prevScreen = currentScreen
+  viewingUserId = userId
+  showScreen('profile')
+  loadProfile(userId)
+}
+
+// ── Restaurant Detail ─────────────────────────────────────────
+async function openRestaurant(id) {
+  prevScreen = currentScreen
+  currentRestaurantId = id
+  showScreen('restaurant')
+  document.getElementById('rest-tab-content').innerHTML = '<div class="loading"><div class="spinner"></div></div>'
+
+  const { data: r } = await sb.from('restaurants').select('*').eq('id', id).single()
+  if (!r) return
+
+  document.getElementById('rest-hero-img').src = r.cover_image || 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800'
+  document.getElementById('rest-cuisine-label').textContent = `${cuisineEmoji(r.cuisine)} ${r.cuisine}`
+  document.getElementById('rest-detail-name').textContent = r.name
+  document.getElementById('rest-detail-meta').innerHTML = `
+    ${r.google_rating ? `<span style="color:var(--secondary)">★ ${r.google_rating}</span>` : ''}
+    ${r.google_review_count ? `<span style="color:rgba(255,255,255,0.7);font-size:12px">🌐 ${r.google_review_count.toLocaleString()}</span>` : ''}
+    <span style="color:rgba(255,255,255,0.7);font-family:monospace">${'₹'.repeat(r.price_range||2)}</span>
+  `
+  document.getElementById('rest-address').innerHTML = r.address ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg> ${r.address}` : ''
+
+  // Action buttons
+  let visitStatus = null
+  if (currentUser) {
+    const { data: v } = await sb.from('visits').select('status').eq('user_id', currentUser.id).eq('restaurant_id', id).maybeSingle()
+    visitStatus = v?.status
+  }
+  document.getElementById('rest-action-btns').innerHTML = currentUser ? `
+    <button class="rest-action-btn ${visitStatus==='visited'?'visited':''}" id="btn-visited" onclick="markVisit('visited','${id}')">✓ ${visitStatus==='visited'?'Visited':'Mark Visited'}</button>
+    <button class="rest-action-btn ${visitStatus==='want_to_visit'?'saved':''}" id="btn-save" onclick="markVisit('want_to_visit','${id}')">📌 ${visitStatus==='want_to_visit'?'Saved':'Want to visit'}</button>
+    <button class="rest-action-btn review" onclick="openReviewModal('${id}','${r.name}')">★ Review</button>
+  ` : ''
+
+  // Reviews stats
+  const { data: reviews } = await sb.from('reviews').select('*').eq('restaurant_id', id).eq('visibility', 'public')
+  if (reviews?.length) {
+    const avgF = reviews.reduce((s,r)=>s+(r.food_rating||0),0)/reviews.length
+    const avgS = reviews.reduce((s,r)=>s+(r.service_rating||0),0)/reviews.length
+    const avgA = reviews.reduce((s,r)=>s+(r.ambiance_rating||0),0)/reviews.length
+    document.getElementById('rest-breakdown').style.display = 'flex'
+    document.getElementById('rest-breakdown').innerHTML = `
+      <div class="breakdown-item"><div class="breakdown-val">${avgF.toFixed(1)}</div><div class="breakdown-label">🍽️ Food</div></div>
+      <div class="breakdown-item"><div class="breakdown-val">${avgS.toFixed(1)}</div><div class="breakdown-label">🤝 Service</div></div>
+      <div class="breakdown-item"><div class="breakdown-val">${avgA.toFixed(1)}</div><div class="breakdown-label">✨ Ambiance</div></div>
+    `
+  }
+
+  detailTab = 'reviews'
+  loadDetailTab(id, 'reviews', reviews)
+}
+
+async function loadDetailTab(id, tab, preloadedReviews) {
+  const el = document.getElementById('rest-tab-content')
+  document.querySelectorAll('.detail-tab').forEach(b => b.classList.remove('active'))
+  document.getElementById(`rdtab-${tab}`)?.classList.add('active')
+  if (tab === 'reviews') {
+    const reviews = preloadedReviews || (await sb.from('reviews').select('*, profiles(username, avatar_url)').eq('restaurant_id', id).eq('visibility', 'public').order('created_at', { ascending: false })).data
+    if (!reviews?.length) { el.innerHTML = '<div class="empty-state"><span class="empty-emoji">✍️</span><div class="empty-title">No reviews yet</div></div>'; return }
+    el.innerHTML = reviews.map(r => `
+      <div class="review-card">
+        <div class="review-header">
+          <img style="width:32px;height:32px;border-radius:50%;object-fit:cover;background:var(--elevated)" src="${r.profiles?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${r.profiles?.username}`}" loading="lazy">
+          <div style="flex:1"><div style="font-weight:700;font-size:14px">@${r.profiles?.username}</div><div class="stars" style="font-size:13px">${'★'.repeat(Math.round(r.rating))}</div></div>
+          <div style="font-size:11px;color:var(--text-muted)">${timeAgo(r.created_at)}</div>
+        </div>
+        ${r.review_text ? `<div style="font-size:14px;color:var(--text-sec);line-height:1.6">"${r.review_text}"</div>` : ''}
+        ${r.food_rating ? `<div style="display:flex;gap:12px;margin-top:8px;font-size:12px;color:var(--text-muted)"><span>🍽️ ${r.food_rating}/5</span><span>🤝 ${r.service_rating}/5</span><span>✨ ${r.ambiance_rating}/5</span></div>` : ''}
+      </div>
+    `).join('')
+  } else {
+    const { data: posts } = await sb.from('posts').select('*, profiles(username, avatar_url)').eq('restaurant_id', id).order('created_at', { ascending: false })
+    if (!posts?.length) { el.innerHTML = '<div class="empty-state"><span class="empty-emoji">📸</span><div class="empty-title">No photos yet</div></div>'; return }
+    el.innerHTML = `<div style="padding:0 20px"><div class="posts-grid">${posts.map(p => `<img src="${p.image_url}" loading="lazy">`).join('')}</div></div>`
+  }
+}
+
+function switchDetailTab(tab) {
+  detailTab = tab
+  loadDetailTab(currentRestaurantId, tab)
+}
+
+async function markVisit(status, restaurantId) {
+  if (!currentUser) return
+  const { data: existing } = await sb.from('visits').select('status').eq('user_id', currentUser.id).eq('restaurant_id', restaurantId).maybeSingle()
+  if (existing?.status === status) {
+    await sb.from('visits').delete().eq('user_id', currentUser.id).eq('restaurant_id', restaurantId)
+    document.getElementById(status === 'visited' ? 'btn-visited' : 'btn-save').className = 'rest-action-btn'
+  } else {
+    await sb.from('visits').upsert({ user_id: currentUser.id, restaurant_id: restaurantId, status })
+    if (status === 'visited') { document.getElementById('btn-visited').className = 'rest-action-btn visited'; document.getElementById('btn-save').className = 'rest-action-btn' }
+    else { document.getElementById('btn-save').className = 'rest-action-btn saved'; document.getElementById('btn-visited').className = 'rest-action-btn' }
+  }
+}
+
+// ── Review Modal ─────────────────────────────────────────────
+let reviewingRestaurantId = null
+function openReviewModal(id, name) {
+  reviewingRestaurantId = id
+  document.getElementById('review-modal-title').textContent = name
+  document.getElementById('review-text').value = ''
+  renderStarPicker()
+  openModal('modal-review')
+}
+
+function renderStarPicker() {
+  const picks = ['overall','food','service','ambiance']
+  const ids = { overall:'star-picker', food:'food-stars', service:'service-stars', ambiance:'ambiance-stars' }
+  picks.forEach(key => {
+    const el = document.getElementById(ids[key])
+    if (!el) return
+    el.innerHTML = [1,2,3,4,5].map(n => `<span class="sub-star ${key==='overall'?'star-pick':''} ${n<=reviewRatings[key]?'filled':''}" onclick="setRating('${key}',${n})">${key==='overall'?'★':'★'}</span>`).join('')
+  })
+}
+
+function setRating(key, val) {
+  reviewRatings[key] = val
+  renderStarPicker()
+}
+
+async function submitReview() {
+  if (!currentUser || !reviewingRestaurantId) return
+  const text = document.getElementById('review-text').value
+  await sb.from('reviews').upsert({ user_id: currentUser.id, restaurant_id: reviewingRestaurantId, rating: reviewRatings.overall, review_text: text, food_rating: reviewRatings.food, service_rating: reviewRatings.service, ambiance_rating: reviewRatings.ambiance, visibility: 'public' })
+  await sb.from('visits').upsert({ user_id: currentUser.id, restaurant_id: reviewingRestaurantId, status: 'visited' })
+  closeModal('modal-review')
+  openRestaurant(reviewingRestaurantId)
+}
+
+// ── Notifications ────────────────────────────────────────────
+async function loadNotifications() {
+  document.getElementById('notif-badge').style.display = 'none'
+  const el = document.getElementById('notifications-list')
+  el.innerHTML = '<div class="loading"><div class="spinner"></div></div>'
+  const { data } = await sb.from('notifications').select('*, profiles!from_user_id(username, avatar_url)').eq('user_id', currentUser.id).order('created_at', { ascending: false }).limit(50)
+  await sb.from('notifications').update({ read: true }).eq('user_id', currentUser.id).eq('read', false)
+  const ICONS = { tag:'🏷️', mention:'💬', like:'❤️', follow:'👤', review:'⭐', follow_request:'🔔' }
+  el.innerHTML = (data || []).map(n => `
+    <div style="display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--border);background:${n.read?'transparent':'rgba(255,69,0,0.04)'}">
+      <div style="position:relative">
+        <img style="width:44px;height:44px;border-radius:50%;object-fit:cover;background:var(--elevated)" src="${n.profiles?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${n.profiles?.username}`}" loading="lazy">
+        <span style="position:absolute;bottom:-2px;right:-2px;font-size:12px">${ICONS[n.type]||'🔔'}</span>
+      </div>
+      <div style="flex:1">
+        <div style="font-size:14px"><strong>@${n.profiles?.username}</strong> ${n.message}</div>
+        <div style="font-size:11px;color:var(--text-muted);margin-top:2px">${timeAgo(n.created_at)}</div>
+      </div>
+      ${!n.read ? '<div style="width:8px;height:8px;border-radius:50%;background:var(--primary);flex-shrink:0"></div>' : ''}
+    </div>
+  `).join('') || '<div class="empty-state"><span class="empty-emoji">🔔</span><div class="empty-title">No notifications yet</div></div>'
+}
+
+// ── Settings ─────────────────────────────────────────────────
+function loadSettings() {
+  document.getElementById('settings-username-val').textContent = `Currently @${currentProfile?.username}`
+  document.getElementById('settings-displayname-val').textContent = currentProfile?.full_name || 'Not set'
+  document.getElementById('new-displayname-inp').value = currentProfile?.full_name || ''
+}
+
+async function saveUsername() {
+  const val = document.getElementById('new-username-inp').value.trim()
+  if (!val || val === currentProfile?.username) { closeModal('modal-username'); return }
+  await sb.from('username_changes').insert({ user_id: currentUser.id, old_username: currentProfile.username, new_username: val })
+  await sb.from('profiles').update({ username: val }).eq('id', currentUser.id)
+  currentProfile.username = val
+  closeModal('modal-username')
+  loadSettings()
+  alert('✅ Username updated!')
+}
+
+async function saveDisplayName() {
+  const val = document.getElementById('new-displayname-inp').value.trim()
+  await sb.from('profiles').update({ full_name: val }).eq('id', currentUser.id)
+  currentProfile.full_name = val
+  closeModal('modal-displayname')
+  loadSettings()
+  alert('✅ Display name updated!')
+}
+
+async function savePassword() {
+  const np = document.getElementById('new-password-inp').value
+  const cp = document.getElementById('confirm-password-inp').value
+  if (np !== cp) { alert("Passwords don't match"); return }
+  const { error } = await sb.auth.updateUser({ password: np })
+  if (error) { alert(error.message); return }
+  closeModal('modal-password')
+  alert('✅ Password updated!')
+}
+
+async function submitOwnerApplication() {
+  const rn = document.getElementById('owner-rest-name').value
+  const ph = document.getElementById('owner-phone').value
+  const em = document.getElementById('owner-email').value
+  if (!rn || !ph || !em) { alert('Fill in all required fields'); return }
+  await sb.from('owner_applications').insert({ user_id: currentUser.id, restaurant_name: rn, phone: ph, email: em, message: document.getElementById('owner-message').value })
+  closeModal('modal-owner')
+  alert('✅ Application submitted! We\'ll review it soon.')
+}
+
+let usernameCheckTimeout
+async function checkUsernameAvail(val) {
+  const ind = document.getElementById('username-avail-indicator')
+  const msg = document.getElementById('username-avail-msg')
+  if (val.length < 3) { ind.textContent = ''; msg.textContent = ''; return }
+  if (!/^[a-zA-Z0-9_.]+$/.test(val)) { ind.textContent = '❌'; msg.style.color = '#E74C3C'; msg.textContent = 'Only letters, numbers, _ and . allowed'; return }
+  clearTimeout(usernameCheckTimeout)
+  usernameCheckTimeout = setTimeout(async () => {
+    const { data } = await sb.from('profiles').select('id').eq('username', val).maybeSingle()
+    if (data) { ind.textContent = '❌'; msg.style.color = '#E74C3C'; msg.textContent = 'Already taken' }
+    else { ind.textContent = '✅'; msg.style.color = '#2ECC71'; msg.textContent = 'Available!' }
+  }, 400)
+}
+
+// ── Filter helpers ────────────────────────────────────────────
+function toggleFilterModal() { openModal('modal-filter') }
+function toggleFilterChip(btn, type, val) {
+  if (type === 'dietary') {
+    document.querySelectorAll('#modal-filter .cuisine-chip').forEach(b => { if (['🥦 Vegetarian','🍖 Non-Veg'].some(t=>b.textContent.includes(t))) b.classList.remove('active') })
+    btn.classList.toggle('active')
+  } else if (type === 'price') {
+    btn.classList.toggle('active')
+  } else if (type === 'rating') {
+    document.querySelectorAll('#modal-filter .cuisine-chip').forEach(b => { if (b.textContent.includes('⭐')) b.classList.remove('active') })
+    btn.classList.add('active')
+  }
+}
+function resetFilters() {
+  activeFilters = { dietary: null, prices: [], minRating: null, parking: false, pet: false, wifi: false }
+  document.querySelectorAll('#modal-filter .cuisine-chip').forEach(b => b.classList.remove('active'))
+  document.querySelectorAll('#modal-filter .toggle').forEach(b => b.classList.remove('on'))
+  closeModal('modal-filter')
+  searchRestaurants()
+}
+function applyFilters() {
+  activeFilters.parking = document.getElementById('filter-parking').classList.contains('on')
+  activeFilters.pet = document.getElementById('filter-pet').classList.contains('on')
+  activeFilters.wifi = document.getElementById('filter-wifi').classList.contains('on')
+  closeModal('modal-filter')
+  searchRestaurants()
+}
+
+// ── Theme ─────────────────────────────────────────────────────
+function toggleTheme() {
+  isDark = !isDark
+  document.body.setAttribute('data-theme', isDark ? 'dark' : 'light')
+  const toggle = document.getElementById('theme-toggle')
+  if (toggle) toggle.classList.toggle('on', isDark)
+}
+
+// ── Modal helpers ─────────────────────────────────────────────
+function openModal(id) { document.getElementById(id).classList.add('open') }
+function closeModal(id) { document.getElementById(id).classList.remove('open') }
+document.querySelectorAll('.modal-overlay').forEach(m => m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open') }))
+
+// ── Utilities ─────────────────────────────────────────────────
+function timeAgo(d) {
+  if (!d) return ''
+  const diff = Date.now() - new Date(d)
+  const m = Math.floor(diff/60000), h = Math.floor(m/60), days = Math.floor(h/24)
+  if (m < 1) return 'just now'
+  if (m < 60) return `${m}m ago`
+  if (h < 24) return `${h}h ago`
+  if (days < 7) return `${days}d ago`
+  return new Date(d).toLocaleDateString('en-IN', { day:'numeric', month:'short' })
+}
+
+function cuisineEmoji(c) {
+  const m = { Japanese:'🍵',Burmese:'🍜',Continental:'🥩',American:'🍔','Coastal Indian':'🦀','South Indian':'🥥',Andhra:'🌶️',Café:'☕',Italian:'🍝',Chinese:'🥢',Thai:'🍛',Indian:'🍛',Mexican:'🌮',Bakery:'🥐','Fast Food':'🍟',Pizza:'🍕',Seafood:'🦞',Vegetarian:'🥗','North Indian':'🫓','Bar & Grill':'🍺' }
+  return m[c] || '🍽️'
+}
+
+// ── Init post-like counts ─────────────────────────────────────
+async function initLikeCounts() {
+  document.querySelectorAll('[id^="likes-"]').forEach(async el => {
+    const postId = el.id.replace('likes-','')
+    const { count } = await sb.from('post_likes').select('*', { count:'exact', head:true }).eq('post_id', postId)
+    el.textContent = count || 0
+    if (currentUser) {
+      const { data } = await sb.from('post_likes').select('post_id').eq('post_id', postId).eq('user_id', currentUser.id).maybeSingle()
+      if (data) document.getElementById('like-'+postId)?.classList.add('liked')
+    }
+  })
+}
+
+// Observer to init likes when feed loads
+const observer = new MutationObserver(() => initLikeCounts())
+observer.observe(document.getElementById('feed-posts'), { childList: true })
+</script>
+</body>
+</html>
